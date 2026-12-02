@@ -897,7 +897,7 @@ frdp_clipboard_request_done (FrdpClipboardRequest *request)
   guint i;
 
   for (i = 0; i < request->count; i++) {
-    if (!request->responses[i].handled) {
+    if (!g_atomic_int_get (&request->responses[i].handled)) {
       return FALSE;
     }
   }
@@ -1581,14 +1581,13 @@ server_format_data_response (CliprdrClientContext               *context,
       if (priv->requests != NULL) {
         current_request = priv->requests->data;
         for (j = 0; j < current_request->count; j++) {
-          if (!current_request->responses[j].handled) {
+          if (!g_atomic_int_get (&current_request->responses[j].handled)) {
             subrequest_index = j;
             break;
           }
         }
 
         if (subrequest_index >= 0 && subrequest_index < current_request->count) {
-          current_request->responses[subrequest_index].handled = TRUE;
           if (response->COMMON(msgFlags) & CB_RESPONSE_OK) {
             current_request->responses[subrequest_index].length = response->COMMON(dataLen);
             current_request->responses[subrequest_index].data = g_new (guchar, response->COMMON(dataLen));
@@ -1596,6 +1595,7 @@ server_format_data_response (CliprdrClientContext               *context,
           } else {
             g_warning ("Clipboard data request failed!");
           }
+          g_atomic_int_set (&current_request->responses[subrequest_index].handled, TRUE);
         }
       } else {
         g_warning ("Response without request!");
